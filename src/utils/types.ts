@@ -34,7 +34,7 @@ interface MCPTool {
 
 
 // 模型返回的tool_call结构
-export interface ToolCall {
+interface ToolCall {
     "index": number,                    // 工具调用序号，用于并行调用时区分
     "id?": string,           // 本次调用的唯一 ID
     "type?": "function",
@@ -63,61 +63,11 @@ interface ToolJsonSchema {
 
 
 
-// 便于生成工具schema的类型
-export interface ToolFunction {
-    function: Function
-    description: string;
-    paramDesc: { _zod: { output: unknown; }; } & { parse?: (data: unknown) => unknown; };
-}
-
-
-
-
-// 工具调用结果
-export interface ToolCallResult {
-    id: string; // 工具调用id
-    result: any; // 工具调用结果
-    err: boolean; // 是否出错
-}
-
-
-// 调用工具请求格式
-export interface ToolCallRequest {
-    id: string; // 工具调用id
-    name: string; // 工具名称
-    args: string; // 工具调用参数，json字符串
-}
 
 
 
 
 
-// 适配器输入类型
-export interface AdapterInput {
-    name: string;
-    description?: string;
-    schema: z.ZodType<any>;
-    fn: Function;
-}
-
-
-
-
-
-
-
-
-// 统一工具类型
-export interface UnifiedTool {
-    name: string; // 工具名称
-    description?: string; // 工具描述
-    parameters: Record<string, any>; // 工具参数
-
-    execute: (args: Record<string, any>) => Promise<any>; // 工具执行函数，返回工具执行结果
-
-    // 转为ChatCompletionTool类型
-    toChatCompletionTool(): ChatCompletionTool;
-}
 
 
 

@@ -8,12 +8,15 @@ import 'dotenv/config'
 
 
 // ====================== 导入 ======================
+import { fileURLToPath } from 'node:url'
+import { dirname } from 'node:path'
+import { showError } from '../utils/utils.js'
 import type { ChatCompletionChunk } from "openai/resources/chat/completions";
-import { callTool } from "../tools/tool.js";
 import type { Model } from "./models.js";
 import { UserMessage } from "./models.js";
 import { Context } from "./context.js";
-import type { Tool } from "../tools/tool.js"
+import { Tool, loadClient, getToolType, toolFactory, callTool } from "./tools.js"
+import type { Client } from '@modelcontextprotocol/sdk/client';
 
 
 
@@ -30,6 +33,9 @@ import type { Tool } from "../tools/tool.js"
 
 // 提取出流式 tool_call 的官方类型
 type DeltaToolCall = ChatCompletionChunk.Choice.Delta.ToolCall;
+
+// 提取出当前文件所在路径
+const __filename = fileURLToPath(import.meta.url)
 
 
 
@@ -77,7 +83,7 @@ class CodeAgent implements Agent {
  * 工具调用代理循环
  * 
  * 属性：
- *  client: 
+ *  model: 
  *      模型客户端实例
  *  tools: 
  *      统一规范的tool数组
@@ -86,8 +92,9 @@ class CodeAgent implements Agent {
  */
 export class ToolCallingAgent implements Agent {
 
-    private client: Model
+    private model: Model
     private tools: Tool[]
+    private clients: Client[]
     private context: Context
 
 
@@ -96,10 +103,12 @@ export class ToolCallingAgent implements Agent {
 
     private constructor(
         client: Model,
-        tools?: Tool[]
+        tools?: Tool[],
+        clients?: Client[]
     ) {
-        this.client = client
+        this.model = client
         this.tools = tools || []
+        this.clients = clients || []
         this.context = new Context()
     }
 
@@ -109,17 +118,28 @@ export class ToolCallingAgent implements Agent {
     /**
      * 创建代理循环实例
      * @param {Model} client 模型客户端实例
-     * @param {Tool[]} tools 工具数组
-     * @param {string} root 上下文根目录
+     * @param {string} mcpConfig MCP配置文件路径
+     * @param {string} modelConfig 模型配置文件路径
+     * @param {string} root Agents.md文件所在目录
      * @returns {ToolCallingAgent} 代理循环实例
      */
     static async create(
         client: Model,
-        tools?: Tool[],
+        mcpConfig?: string,
+        modelConfig?: string,
         root?: string
     ): Promise<ToolCallingAgent> {
 
-        const agent = new ToolCallingAgent(client, tools)
+        const connections = await loadClient(mcpConfig)
+        let tools: Tool[]
+        if (connections.length === 0) {
+            tools = []
+        } else {
+            const type = await getToolType(client.model, modelConfig)
+            tools = await toolFactory(type, connections)
+        }
+
+        const agent = new ToolCallingAgent(client, tools, connections)
         agent.context = await Context.create(root)
 
         return agent
@@ -133,31 +153,49 @@ export class ToolCallingAgent implements Agent {
      * @returns {Promise<string>} 任务结果
      */
     async run(task: string): Promise<string> {
-        this.context.messages.push(new UserMessage(task));
-        let final_res = ''
-        // 开始处理任务
-        while (!final_res) {
-            const res = await this.client.callStream(this.context.toMessages(), this.tools)
-            this.context.messages.push(res);
-            const finish_reason = res.finish_reason || ''
-            const result = res.content || ''
-            const tool_calls = res.tool_calls || []
-            if (finish_reason === "stop" || finish_reason === '') {
-                final_res = result
-            } else if (finish_reason === "tool_calls") {
-                const tool_call_result = await callTool(tool_calls, this.tools);
-                this.context.messages = [...this.context.messages, ...tool_call_result];
-            } else {
-                throw new Error(`unexpected error: unknown finish_reason '${finish_reason}'`)
+        try {
+            this.context.messages.push(new UserMessage(task));
+            let final_res = ''
+            // 开始处理任务
+            while (!final_res) {
+                const res = await this.model.callStream(this.context.toMessages(), this.tools)
+                this.context.messages.push(res);
+                const finish_reason = res.finish_reason || ''
+                const result = res.content || ''
+                const tool_calls = res.tool_calls || []
+                if (finish_reason === "stop" || finish_reason === '') {
+                    final_res = result
+                } else if (finish_reason === "tool_calls") {
+                    const tool_call_result = await callTool(tool_calls, this.tools);
+                    this.context.messages = [...this.context.messages, ...tool_call_result];
+                } else {
+                    const error = new Error(`unexpected error: unknown finish_reason '${finish_reason}'`)
+                    showError(__filename, 'ToolCallingAgent.run', error);
+                    throw error
+                }
             }
+            return final_res
+        } catch (error) {
+            showError(__filename, 'ToolCallingAgent.run', error)
+            throw error
+        } finally {
+            this.clients.forEach(client => client.close())
         }
-        return final_res
     }
 
 
 
+
+
+
+    // ===================== 测试函数 =====================
     print() {
-        console.log(this.context)
+        console.log(JSON.stringify(this.context, null, 2))
+    }
+
+
+    getTools() {
+        return this.tools
     }
 
 

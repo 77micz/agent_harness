@@ -1,0 +1,14 @@
+{
+    "mcpServers": {
+        "weather": {
+            "type": "stdio",
+            "command": "npx tsx",
+            "args": [
+                "test/weather-server.ts"
+            ],
+            "expose": {
+                "mode": "eager"
+            }
+        }
+    }
+}

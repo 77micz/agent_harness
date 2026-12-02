@@ -7,8 +7,22 @@
  */
 
 // ======================= 导入 =======================
+import { fileURLToPath } from 'node:url'
+import { dirname } from 'node:path'
+import { showError } from '../utils/utils.js'
 import { OpenAI } from 'openai';
-import type { Tool } from '../tools/tool.js'
+import { Tool } from './tools.js'
+
+
+
+
+
+
+// ===================== 全局变量 =====================
+// 提取出当前文件所在路径
+const __filename = fileURLToPath(import.meta.url)
+
+
 
 
 
@@ -20,6 +34,8 @@ import type { Tool } from '../tools/tool.js'
  * 模型接口
  */
 export interface Model {
+    model: string;
+
     /**
      * 调用模型
      * @param {any[]} messages 消息列表
@@ -43,6 +59,10 @@ export interface Model {
  * API模型基类
  */
 export abstract class ApiModel implements Model {
+    model: string;
+    constructor(model: string) {
+        this.model = model;
+    }
     async call(messages: any[], tools?: Tool[]): Promise<any> {
     }
     async callStream(messages: any[], tools?: Tool[]): Promise<any> {
@@ -64,7 +84,6 @@ export abstract class ApiModel implements Model {
  */
 export class OpenAIModel extends ApiModel {
     client: OpenAI;
-    model: string;
 
     constructor(model: string, { api_key, base_url, timeout, max_retries }: {
         api_key?: string | undefined,
@@ -72,8 +91,7 @@ export class OpenAIModel extends ApiModel {
         timeout?: number | undefined,
         max_retries?: number | undefined
     }) {
-        super();
-        this.model = model;
+        super(model);
         try {
             this.client = new OpenAI({
                 apiKey: api_key,
@@ -82,6 +100,7 @@ export class OpenAIModel extends ApiModel {
                 maxRetries: max_retries || 3,
             });
         } catch (error) {
+            showError(__filename, 'OpenAIModel.constructor', error);
             throw error;
         }
     }
@@ -91,7 +110,7 @@ export class OpenAIModel extends ApiModel {
         const result = await this.client.chat.completions.create({
             model: this.model,
             messages: messages,
-            tools: tools?.map(tool => tool.toObject()) || [],
+            tools: tools?.map(tool => tool.toJsonSchema()) || [],
         });
         return new AssistantMessage(
             result?.choices?.[0]?.message?.content || '',
@@ -105,7 +124,7 @@ export class OpenAIModel extends ApiModel {
         const result = await this.client.chat.completions.create({
             model: this.model,
             messages: messages,
-            tools: tools?.map(tool => tool.toObject()) || [],
+            tools: tools?.map(tool => tool.toJsonSchema()) || [],
             stream: true,
         });
         const content = [];
@@ -142,6 +161,10 @@ export class OpenAIModel extends ApiModel {
 
 // ========================= mock模型 =========================
 export class fakeModel implements Model {
+    model: string;
+    constructor(model: string) {
+        this.model = model;
+    }
     async call(messages: any[], tools?: Tool[]): Promise<any> {
         return new AssistantMessage(
             '深圳天气晴朗，温度25℃',
@@ -295,8 +318,8 @@ function convert(result: any): string {
     try {
         return JSON.stringify(result);
     } catch (error) {
-        const msg = error instanceof Error ? error.message : String(error);
-        throw new Error(`unexpected error: ${msg}`);
+        showError(__filename, 'convert', error);
+        throw error;
     }
 
 }

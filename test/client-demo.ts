@@ -14,8 +14,8 @@ const serverPath = join(__dirname, './weather-server.js')
 
 async function main() {
     const transport = new StdioClientTransport({
-        command: "npx tsx",
-        args: [serverPath],  // 编译后的 Server 入口
+        command: "npx",
+        args: ["tsx", serverPath],  // 编译后的 Server 入口
     });
 
     const client = new Client(

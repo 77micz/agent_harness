@@ -2,8 +2,9 @@
     "mcpServers": {
         "weather": {
             "type": "stdio",
-            "command": "npx tsx",
+            "command": "npx",
             "args": [
+                "tsx",
                 "test/weather-server.ts"
             ],
             "expose": {

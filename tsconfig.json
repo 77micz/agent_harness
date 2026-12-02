@@ -6,7 +6,7 @@
     "outDir": "./dist",
     // Environment Settings
     // See also https://aka.ms/tsconfig/module
-    "module": "nodenext",
+    "module": "NodeNext",
     "target": "esnext",
     "types": [],
     // For nodejs:
@@ -20,6 +20,7 @@
     // Stricter Typechecking Options
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
+    "moduleResolution": "NodeNext",
     // Style Options
     // "noImplicitReturns": true,
     // "noImplicitOverride": true,
@@ -38,6 +39,6 @@
   },
   // 👇 添加这一段，告诉 tsc 只编译 src 下的文件
   "include": [
-    "src/**/*"
+    "src/**/*",
   ]
 }

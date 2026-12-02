@@ -8,11 +8,22 @@
 
 
 // ===================== 导入 =====================
+import { fileURLToPath } from 'node:url'
+import { dirname } from 'node:path'
+import { showError } from '../utils/utils.js'
 import type { Message } from "./models.js";
 import { SystemMessage } from "./models.js";
 import { randomUUID as createUuid } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+
+
+
+
+
+// ===================== 全局变量 =====================
+// 提取出当前文件所在路径
+const __filename = fileURLToPath(import.meta.url)
 
 
 
@@ -66,7 +77,7 @@ export class Context {
                 )
             }
         } catch (error) {
-            console.error(error);
+            showError(__filename, 'Context.create', error);
             return new Context(
                 new SystemMessage(""),
                 []
